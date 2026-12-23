@@ -10,7 +10,11 @@ enum DriverAction { arrived, start, complete, release }
 abstract class TaxiApi {
   // Rider
   Future<TripQuote> quote(LatLng from, LatLng to);
-  Future<Ride> requestRide(RidePoint pickup, RidePoint dropoff, {String paymentMethod = 'cash'});
+  Future<Ride> requestRide(
+    RidePoint pickup,
+    RidePoint dropoff, {
+    String paymentMethod = 'cash',
+  });
   Future<Ride?> currentRide();
   Future<Ride> ride(int id);
   Future<Ride> cancelRide(int id);
@@ -75,7 +79,11 @@ class HttpTaxiApi implements TaxiApi {
   }
 
   @override
-  Future<Ride> requestRide(RidePoint pickup, RidePoint dropoff, {String paymentMethod = 'cash'}) async => _ride(
+  Future<Ride> requestRide(
+    RidePoint pickup,
+    RidePoint dropoff, {
+    String paymentMethod = 'cash',
+  }) async => _ride(
     await _send('POST', 'taxi/rides', {
       'pickup': pickup.toJson(),
       'dropoff': dropoff.toJson(),

@@ -56,7 +56,11 @@ class _TaxiRequestSheetState extends State<TaxiRequestSheet> {
       _error = null;
     });
     try {
-      await widget.rides.request(widget.pickup, widget.dropoff, paymentMethod: _payment);
+      await widget.rides.request(
+        widget.pickup,
+        widget.dropoff,
+        paymentMethod: _payment,
+      );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -157,12 +161,21 @@ class _TaxiRequestSheetState extends State<TaxiRequestSheet> {
                   ),
                 ),
             ],
-            if (quote != null && quote.paymentMethods.contains('teryaq_pay')) ...[
+            if (quote != null &&
+                quote.paymentMethods.contains('teryaq_pay')) ...[
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'cash', label: Text('نقدًا'), icon: Icon(Icons.payments_outlined)),
-                  ButtonSegment(value: 'teryaq_pay', label: Text('ترياق بنك'), icon: Icon(Icons.account_balance_wallet_outlined)),
+                  ButtonSegment(
+                    value: 'cash',
+                    label: Text('نقدًا'),
+                    icon: Icon(Icons.payments_outlined),
+                  ),
+                  ButtonSegment(
+                    value: 'teryaq_pay',
+                    label: Text('ترياق بنك'),
+                    icon: Icon(Icons.account_balance_wallet_outlined),
+                  ),
                 ],
                 selected: {_payment},
                 onSelectionChanged: (v) => setState(() => _payment = v.first),

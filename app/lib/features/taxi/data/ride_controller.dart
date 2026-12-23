@@ -94,7 +94,11 @@ class RideController extends ChangeNotifier {
     _set(next);
   }
 
-  Future<void> request(RidePoint pickup, RidePoint dropoff, {String paymentMethod = 'cash'}) async {
+  Future<void> request(
+    RidePoint pickup,
+    RidePoint dropoff, {
+    String paymentMethod = 'cash',
+  }) async {
     _generation++;
     _set(await api.requestRide(pickup, dropoff, paymentMethod: paymentMethod));
   }

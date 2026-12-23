@@ -74,7 +74,12 @@ class TripQuote {
 
 /// How a ride is paid: cash to the driver, or from the Teryaq Bank wallet.
 class RidePayment {
-  const RidePayment({this.method = 'cash', this.status = 'cash', this.label = 'نقداً للسائق', this.link});
+  const RidePayment({
+    this.method = 'cash',
+    this.status = 'cash',
+    this.label = 'نقداً للسائق',
+    this.link,
+  });
 
   factory RidePayment.fromJson(Map<String, dynamic>? json) => json == null
       ? const RidePayment()

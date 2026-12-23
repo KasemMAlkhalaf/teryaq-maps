@@ -294,9 +294,16 @@ class _WalletPayment extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(paid ? Icons.check_circle : Icons.account_balance_wallet_outlined, color: theme.colorScheme.primary),
+                Icon(
+                  paid
+                      ? Icons.check_circle
+                      : Icons.account_balance_wallet_outlined,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(payment.label, style: theme.textTheme.titleSmall)),
+                Expanded(
+                  child: Text(payment.label, style: theme.textTheme.titleSmall),
+                ),
               ],
             ),
             if (link != null) ...[
@@ -305,10 +312,17 @@ class _WalletPayment extends StatelessWidget {
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('ادفع بترياق بنك'),
                 onPressed: () async {
-                  final opened = await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+                  final opened = await launchUrl(
+                    Uri.parse(link),
+                    mode: LaunchMode.externalApplication,
+                  );
                   if (!opened && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('ثبّت تطبيق ترياق بنك لتدفع من محفظتك، أو ادفع للسائق نقدًا.')),
+                      const SnackBar(
+                        content: Text(
+                          'ثبّت تطبيق ترياق بنك لتدفع من محفظتك، أو ادفع للسائق نقدًا.',
+                        ),
+                      ),
                     );
                   }
                 },

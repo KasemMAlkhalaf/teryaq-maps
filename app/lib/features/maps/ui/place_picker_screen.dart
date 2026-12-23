@@ -193,7 +193,7 @@ class _MapPointPickerState extends State<MapPointPicker> {
             children: [
               if (widget.showTiles)
                 TileLayer(
-                  urlTemplate: osmTilesUrl,
+                  urlTemplate: standardTilesUrl,
                   userAgentPackageName: 'com.teryaq.teryaq_app',
                 ),
             ],

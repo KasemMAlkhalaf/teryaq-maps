@@ -1012,8 +1012,8 @@ class _MapScreenState extends State<MapScreen> {
                   )
                 else
                   TileLayer(
-                    key: const ValueKey('osm'),
-                    urlTemplate: osmTilesUrl,
+                    key: const ValueKey('streets'),
+                    urlTemplate: standardTilesUrl,
                     userAgentPackageName: 'com.teryaq.teryaq_app',
                   ),
                 if (_style == MapStyle.hybrid)
