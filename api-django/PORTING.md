@@ -1,6 +1,6 @@
 # Teryaq Maps: Laravel → Django port
 
-Live on Django since 2026-12-23 (the Laravel code stays in ../teryaq_api; the old server image is tagged
+Live on Django since 2026-12-23 (the Laravel code is under the git tag `laravel-final`; the old server image is tagged
 `teryaq/maps-api:laravel` for a rollback). Same rules as the bank and market ports:
 
 - Same API: paths under /api, JSON shapes and key order, escaped unicode and slashes, PHP-style numbers and

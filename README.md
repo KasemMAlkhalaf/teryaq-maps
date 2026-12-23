@@ -11,6 +11,6 @@
 - **Public transport:** Damascus bus lines and stops, with buses moving live on the map.
 - **Admin panel:** users, driver approvals, rides, lines, stops and vehicles.
 
-Built with Django, PostgreSQL, Flutter and OpenStreetMap. The backend was first written in Laravel; the Django version keeps the same API and runs the live demo.
+Built with Django, PostgreSQL, Flutter and OpenStreetMap. The backend was first written in Laravel (kept under the `laravel-final` tag); the Django version keeps the same API and runs the live demo.
 
 Part of the Teryaq platform: [Market](https://github.com/KasemMAlkhalaf/teryaq-market) · [Bank](https://github.com/KasemMAlkhalaf/teryaq-bank)
