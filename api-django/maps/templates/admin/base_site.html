@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | ترياق · الإدارة{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root, html[data-theme="light"] {
+    --primary: #0B7A6E; --secondary: #075E55; --accent: #F2B544; --primary-fg: #fff;
+    --header-bg: #075E55; --header-link-color: #fff; --breadcrumbs-bg: #0B7A6E;
+    --link-fg: #0B7A6E; --link-hover-color: #075E55; --button-bg: #0B7A6E; --button-hover-bg: #075E55;
+    --default-button-bg: #075E55; --default-button-hover-bg: #054a43; --selected-row: #e6f4f2;
+    --font-family-primary: "Cairo", system-ui, sans-serif;
+  }
+  body, input, select, textarea, button { font-family: "Cairo", system-ui, sans-serif; }
+  #site-name a { font-weight: 700; }
+  .tq-nav { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 40px; background: #f3f8f7; border-bottom: 1px solid #dde9e7; }
+  .tq-nav a { padding: 4px 12px; border-radius: 999px; background: #fff; border: 1px solid #cfe3e0; color: #075E55; font-weight: 600; }
+  .tq-nav a:hover { background: #e6f4f2; text-decoration: none; }
+  .tq-nav .count { background: #F2B544; color: #3b2a00; border-radius: 999px; padding: 0 7px; margin-inline-start: 4px; font-size: 12px; }
+  .tq-badge { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .tq-primary { background: #d7efec; color: #075E55; } .tq-success { background: #dcfce7; color: #166534; }
+  .tq-warning { background: #fef3c7; color: #92400e; } .tq-danger { background: #fee2e2; color: #991b1b; }
+  .tq-info { background: #dbeafe; color: #1e40af; } .tq-gray { background: #f1f5f9; color: #475569; }
+  .tq-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.15); }
+  .tq-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+  .tq-buttons form { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+  .tq-btn { border: 0; border-radius: 8px; padding: 8px 16px; color: #fff; cursor: pointer; font-weight: 600; }
+  .tq-btn.tq-danger { background: #b91c1c; } .tq-btn.tq-success { background: #15803d; } .tq-btn.tq-primary { background: #0B7A6E; }
+</style>
+{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}">ترياق · الإدارة</a></div>{% endblock %}
+{% block nav-breadcrumbs %}
+{% if user.is_staff %}
+<nav class="tq-nav" aria-label="روابط سريعة">
+  <a href="{% url 'admin:index' %}">الرئيسية</a>
+  <a href="{% url 'admin:live_map' %}">الخريطة المباشرة</a>
+  <a href="{% url 'admin:maps_ride_changelist' %}">الرحلات</a>
+  <a href="{% url 'admin:maps_driver_changelist' %}?status__exact=pending">طلبات السائقين{% if pending_drivers %}<span class="count">{{ pending_drivers }}</span>{% endif %}</a>
+  <a href="{% url 'admin:maps_transitline_changelist' %}">خطوط النقل</a>
+  <a href="{% url 'admin:taxi_settings' %}">التسعير والتكسي</a>
+</nav>
+{% endif %}
+{{ block.super }}
+{% endblock %}

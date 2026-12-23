@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">الرئيسية</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p>بالليرة السورية الجديدة. الأجرة = فتحة العداد + (الكيلومترات × سعر الكم) + (الدقائق × سعر الدقيقة)، وما بتنزل تحت الحد الأدنى.</p>
+  <p><strong>أمثلة بالأسعار المحفوظة:</strong> {{ preview }}</p>
+  <form method="post">{% csrf_token %}
+    <fieldset class="module aligned">
+      {% for field in form %}
+      <div class="form-row{% if field.errors %} errors{% endif %}">
+        {{ field.errors }}
+        <div class="flex-container"><label class="required" for="{{ field.id_for_label }}">{{ field.label }}:</label>{{ field }}</div>
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row"><input type="submit" value="حفظ" class="default"></div>
+  </form>
+</div>
+{% endblock %}

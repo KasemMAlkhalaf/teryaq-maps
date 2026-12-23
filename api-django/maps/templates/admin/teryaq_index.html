@@ -1,0 +1,54 @@
+{% extends "admin/index.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tq-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tq-stat { background: #fff; border: 1px solid #e2ecea; border-radius: 12px; padding: 14px 16px; }
+  .tq-stat h3 { margin: 0; font-size: 13px; color: #64748b; font-weight: 600; background: none; padding: 0; }
+  .tq-stat .v { font-size: 26px; font-weight: 700; color: #0f172a; margin: 4px 0; }
+  .tq-stat small { color: #64748b; }
+  .tq-stat.tq-s-warning .v { color: #b45309; } .tq-stat.tq-s-success .v { color: #15803d; } .tq-stat.tq-s-primary .v { color: #0B7A6E; }
+  .tq-card { background: #fff; border: 1px solid #e2ecea; border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  .tq-card h2 { margin: 0 0 10px; font-size: 15px; background: none; color: #0f172a; padding: 0; }
+  .tq-chart { display: flex; align-items: flex-end; gap: 6px; height: 140px; direction: ltr; }
+  .tq-day { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .tq-bars { display: flex; gap: 2px; align-items: flex-end; height: 115px; }
+  .tq-bars span { width: 9px; border-radius: 3px 3px 0 0; min-height: 1px; }
+  .tq-day small { font-size: 10px; color: #64748b; }
+  .tq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .tq-grid { grid-template-columns: 1fr; } }
+  .tq-card table { width: 100%; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="tq-stats">
+  {% for label, value, note, color in stats %}
+  <div class="tq-stat tq-s-{{ color }}"><h3>{{ label }}</h3><div class="v">{{ value }}</div><small>{{ note }}</small></div>
+  {% endfor %}
+</div>
+<div class="tq-card">
+  <h2>الرحلات آخر 14 يوم <span class="tq-badge tq-primary">مكتملة</span> <span class="tq-badge tq-gray">ملغاة</span></h2>
+  <div class="tq-chart">
+    {% for d in chart %}
+    <div class="tq-day" title="{{ d.label }}: {{ d.done }} مكتملة، {{ d.cancelled }} ملغاة">
+      <div class="tq-bars"><span style="height:{{ d.done_h }}%;background:#0B7A6E"></span><span style="height:{{ d.cancelled_h }}%;background:#9CA3AF"></span></div>
+      <small>{{ d.label }}</small>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+<div class="tq-grid">
+  <div class="tq-card">
+    <h2>طلبات سائقين بانتظار الموافقة</h2>
+    {% if pending_list %}<table>{% for d in pending_list %}
+      <tr><td><a href="{% url 'admin:maps_driver_change' d.id %}">{{ d.user.name }}</a></td><td>{{ d.vehicle_make }} {{ d.vehicle_model }} · {{ d.plate_number }}</td><td>{{ d.created_at|date:"Y-m-d" }}</td></tr>
+    {% endfor %}</table>{% else %}<p>ما في طلبات معلّقة.</p>{% endif %}
+  </div>
+  <div class="tq-card">
+    <h2>آخر الرحلات</h2>
+    <table>{% for r in latest %}
+      <tr><td><a href="{% url 'admin:maps_ride_change' r.id %}">#{{ r.id }}</a></td><td>{{ r.rider.name }}</td><td>{{ r.pickup_label }} ← {{ r.dropoff_label }}</td><td>{{ r.fare }} ل.س</td></tr>
+    {% empty %}<tr><td>ما في رحلات لسا.</td></tr>{% endfor %}</table>
+  </div>
+</div>
+{{ block.super }}
+{% endblock %}

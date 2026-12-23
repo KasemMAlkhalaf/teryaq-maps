@@ -1,0 +1,15 @@
+{% extends "admin/change_form.html" %}
+{% block content %}
+{% if object_buttons and original %}
+<div class="tq-buttons">
+  {% for name, label, color, confirm, reason in object_buttons %}
+  <form method="post" action="../{{ name }}/" onsubmit="return confirm('{{ confirm|escapejs }}')">
+    {% csrf_token %}
+    {% if reason %}<input type="text" name="reason" maxlength="255" placeholder="السبب (للفريق بس)">{% endif %}
+    <button type="submit" class="tq-btn tq-{{ color }}">{{ label }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  .tq-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; font-size: 14px; margin-bottom: 12px; }
+  .tq-legend span.item { display: inline-flex; align-items: center; gap: 6px; }
+  .tq-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+  .tq-updated { margin-inline-start: auto; opacity: .6; }
+  #tq-map { width: 100%; height: 70vh; border-radius: 12px; overflow: hidden; z-index: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">الرئيسية</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<div class="tq-legend">
+  <span class="item"><span class="tq-dot" style="background:#16a34a"></span> سائق متاح (<span id="c-free">0</span>)</span>
+  <span class="item"><span class="tq-dot" style="background:#2563eb"></span> سائق برحلة (<span id="c-busy">0</span>)</span>
+  <span class="item"><span class="tq-dot" style="background:#f59e0b"></span> طلب بانتظار سائق (<span id="c-req">0</span>)</span>
+  <span class="item"><span class="tq-dot" style="background:#fff;border:3px solid #7c3aed;border-radius:4px"></span> نقل عام (<span id="c-bus">0</span>)</span>
+  <span class="tq-updated">آخر تحديث: <span id="updated"></span></span>
+</div>
+<div id="tq-map"></div>
+<script>
+(function () {
+  const map = L.map('tq-map').setView([33.5138, 36.2765], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const layer = L.layerGroup().addTo(map);
+  let fitted = false;
+  const esc = (t) => { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML; };
+  const dot = (color, size) => L.divIcon({ className: '', iconSize: [size, size],
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>` });
+  function render(data) {
+    layer.clearLayers();
+    const points = [];
+    for (const d of data.drivers) {
+      L.marker([d.lat, d.lng], { icon: dot(d.busy ? '#2563eb' : '#16a34a', 20) })
+        .bindPopup(`<b>${esc(d.name)}</b><br>${esc(d.car)} · ${esc(d.plate)}<br>${d.busy ? esc(d.ride) : 'متاح'}`).addTo(layer);
+      points.push([d.lat, d.lng]);
+    }
+    for (const r of data.requests) {
+      L.marker([r.lat, r.lng], { icon: dot('#f59e0b', 18) })
+        .bindPopup(`<b>طلب #${r.id}</b> · ${esc(r.fare)}<br>${esc(r.rider)}<br>${esc(r.from)} ← ${esc(r.to)}<br><small>${esc(r.waiting)}</small>`).addTo(layer);
+      points.push([r.lat, r.lng]);
+    }
+    for (const b of data.buses) {
+      L.marker([b.lat, b.lng], { icon: L.divIcon({ className: '', iconSize: [18, 18],
+        html: `<div style="width:18px;height:18px;border-radius:4px;background:#fff;border:4px solid ${esc(b.color)};box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>` }) })
+        .bindPopup(`<b>${esc(b.line)}</b><br>${esc(b.plate)}`).addTo(layer);
+      points.push([b.lat, b.lng]);
+    }
+    document.getElementById('c-free').textContent = data.drivers.filter(d => !d.busy).length;
+    document.getElementById('c-busy').textContent = data.drivers.filter(d => d.busy).length;
+    document.getElementById('c-req').textContent = data.requests.length;
+    document.getElementById('c-bus').textContent = data.buses.length;
+    document.getElementById('updated').textContent = data.updated;
+    if (!fitted && points.length) { map.fitBounds(points, { padding: [40, 40], maxZoom: 15 }); fitted = true; }
+  }
+  async function refresh() {
+    try { const r = await fetch('{{ data_url }}', { credentials: 'same-origin' }); if (r.ok) render(await r.json()); } catch (e) {}
+  }
+  refresh();
+  setInterval(refresh, 10000);
+})();
+</script>
+{% endblock %}
