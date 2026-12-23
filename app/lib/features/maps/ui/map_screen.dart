@@ -12,6 +12,7 @@ import '../../auth/ui/account_button.dart';
 import '../../auth/ui/auth_screen.dart';
 import '../../taxi/data/ride_controller.dart';
 import '../../taxi/models/ride.dart';
+import '../../taxi/route_trim.dart';
 import '../../taxi/ui/driver_screen.dart';
 import '../../taxi/ui/ride_panel.dart';
 import '../../taxi/ui/taxi_request_sheet.dart';
@@ -674,9 +675,61 @@ class _MapScreenState extends State<MapScreen> {
 
   RideStatus? _lastRideStatus;
 
+  // The road the taxi takes to the rider (or, on the trip, to the drop-off).
+  List<LatLng>? _carRoute;
+  RideStatus? _carRouteFor;
+  DateTime _carRoutedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _carRouting = false;
+
+  Future<void> _updateCarRoute(Ride? ride) async {
+    final car = ride?.driver?.location;
+    final status = ride?.status;
+    final drawn =
+        status == RideStatus.accepted || status == RideStatus.inProgress;
+    if (ride == null || car == null || !drawn) {
+      _carRoute = null;
+      _carRouteFor = null;
+      return;
+    }
+    final route = _carRoute;
+    final stale =
+        route == null ||
+        _carRouteFor != status ||
+        distanceFromRoute(route, car) > 80;
+    if (!stale ||
+        _carRouting ||
+        (_carRouteFor == status &&
+            DateTime.now().difference(_carRoutedAt) <
+                const Duration(seconds: 15))) {
+      return;
+    }
+    _carRouting = true;
+    _carRoutedAt = DateTime.now();
+    final target = status == RideStatus.inProgress
+        ? ride.dropoff.location
+        : ride.pickup.location;
+    try {
+      final result = await widget.routingService.route(
+        car,
+        target,
+        TravelMode.driving,
+      );
+      if (!mounted || widget.rides.ride?.status != status) return;
+      setState(() {
+        _carRoute = result.points;
+        _carRouteFor = status;
+      });
+    } catch (_) {
+      // No route: the car marker alone still shows where it is.
+    } finally {
+      _carRouting = false;
+    }
+  }
+
   void _onRideChanged() {
     if (!mounted) return;
     final ride = widget.rides.ride;
+    unawaited(_updateCarRoute(ride));
     // Frame the driver and the pickup when a driver accepts.
     if (ride?.status == RideStatus.accepted &&
         _lastRideStatus != RideStatus.accepted) {
@@ -762,6 +815,8 @@ class _MapScreenState extends State<MapScreen> {
         builder: (_) => DriverScreen(
           api: widget.rides.api,
           locationService: widget.locationService,
+          routingService: widget.routingService,
+          showTiles: widget.showTiles,
         ),
       ),
     );
@@ -1095,6 +1150,19 @@ class _MapScreenState extends State<MapScreen> {
                         pattern: route.mode == TravelMode.walking
                             ? StrokePattern.dotted()
                             : const StrokePattern.solid(),
+                      ),
+                    ],
+                  ),
+              if (rideLive && ride.driver?.location != null)
+                if (_carRoute case final route?)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: remainingRoute(route, ride.driver!.location!),
+                        strokeWidth: 6,
+                        color: Colors.amber.shade700,
+                        borderStrokeWidth: 2,
+                        borderColor: Colors.white,
                       ),
                     ],
                   ),

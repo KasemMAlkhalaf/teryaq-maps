@@ -20,6 +20,10 @@ abstract class TaxiApi {
   Future<Ride> cancelRide(int id);
   Future<Ride> rateRide(int id, int rating, {String? comment});
 
+  // Chat (rider and driver of the same ride)
+  Future<ChatThread> messages(int rideId, {int? after});
+  Future<RideMessage> sendMessage(int rideId, String body);
+
   // Driver
   Future<DriverProfile?> driverProfile();
   Future<DriverProfile> applyAsDriver({
@@ -111,6 +115,26 @@ class HttpTaxiApi implements TaxiApi {
         'comment': comment.trim(),
     }),
   )!;
+
+  @override
+  Future<ChatThread> messages(int rideId, {int? after}) async =>
+      ChatThread.fromJson(
+        await _send(
+          'GET',
+          after == null
+              ? 'taxi/rides/$rideId/messages'
+              : 'taxi/rides/$rideId/messages?after=$after',
+        ),
+      );
+
+  @override
+  Future<RideMessage> sendMessage(int rideId, String body) async =>
+      RideMessage.fromJson(
+        (await _send('POST', 'taxi/rides/$rideId/messages', {
+              'body': body,
+            }))['message']
+            as Map<String, dynamic>,
+      );
 
   @override
   Future<DriverProfile?> driverProfile() async {

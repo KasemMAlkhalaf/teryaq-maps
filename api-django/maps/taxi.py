@@ -7,7 +7,7 @@ import re
 import requests
 from django.conf import settings
 
-from .models import Driver, Ride, Setting, stamped_update
+from .models import Driver, Ride, RideMessage, Setting, stamped_update
 from .shared import crypto
 from .shared.clock import now, timestamp
 from .shared.errors import HttpError
@@ -232,6 +232,51 @@ def rate(request, ride):
         raise HttpError(409, "قيّمت هالرحلة من قبل.")
     ride.change(rating=int(float(data["rating"])), rating_comment=data.get("comment"))
     return respond({"ride": ride.rider_json()})
+
+
+# ------------------------------------------------------------------ chat
+def _side(request, ride):
+    """Which side of the ride the caller is on; 404 for anyone else (no probing)."""
+    user = request.api_user
+    if ride.rider_id == user.id:
+        return RideMessage.RIDER
+    if ride.driver_id and Driver.objects.filter(id=ride.driver_id, user_id=user.id).exists():
+        return RideMessage.DRIVER
+    raise HttpError(404, "")
+
+
+@endpoint(auth=True, throttle=120, bind={"ride": Ride})
+def messages_list(request, ride):
+    """The ride's chat, oldest first; ?after=<id> returns only newer ones. Opening it marks
+    the other side's messages as read."""
+    me = _side(request, ride)
+    data = inputs(request)
+    validate(data, {"after": ["nullable", "integer", "min:0"]}, {"after.*": "رقم الرسالة غير صحيح."})
+    qs = RideMessage.objects.filter(ride_id=ride.id)
+    if data.get("after") is not None:
+        qs = qs.filter(id__gt=int(float(data["after"])))
+    rows = list(qs.order_by("id")[:200])
+    RideMessage.objects.filter(ride_id=ride.id, read_at__isnull=True).exclude(sender=me).update(read_at=now())
+    return respond({
+        "messages": [m.json(me) for m in rows],
+        "open": ride.chat_open,
+        "quick_replies": RideMessage.QUICK_REPLIES,
+    })
+
+
+@endpoint(auth=True, throttle=120, bind={"ride": Ride})
+def messages_send(request, ride):
+    me = _side(request, ride)
+    data = inputs(request)
+    validate(data, {"body": ["required", "string", "max:500"]}, {
+        "body.required": "اكتب رسالة.",
+        "body.string": "اكتب رسالة.",
+        "body.max": "الرسالة طويلة كتير (500 حرف كحد أقصى).",
+    })
+    if not ride.chat_open:
+        raise HttpError(409, "المحادثة متاحة بس من وقت ما يقبل السائق لحد آخر الرحلة.")
+    message = RideMessage.objects.create(ride_id=ride.id, sender=me, body=data["body"], created_at=now())
+    return respond({"message": message.json(me)}, 201)
 
 
 # ------------------------------------------------------------------ drivers

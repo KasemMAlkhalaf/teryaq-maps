@@ -7,8 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api_client.dart';
 import '../../../core/format.dart';
 import '../../maps/data/location_service.dart';
+import '../../maps/data/routing_service.dart';
 import '../data/taxi_api.dart';
 import '../models/ride.dart';
+import 'chat_screen.dart';
+import 'driver_nav_screen.dart';
 
 /// Driver mode: apply with a vehicle, go online, take nearby requests and
 /// move the ride through pickup, trip and drop-off.
@@ -17,11 +20,19 @@ class DriverScreen extends StatefulWidget {
     super.key,
     required this.api,
     this.locationService = const LocationService(),
+    this.routingService,
+    this.showTiles = true,
     this.pollInterval = const Duration(seconds: 5),
   });
 
   final TaxiApi api;
   final LocationService locationService;
+
+  /// Directions inside the app; defaults to the public OSRM servers.
+  final RoutingService? routingService;
+
+  /// Off in tests (no network).
+  final bool showTiles;
 
   /// Null turns polling off (tests).
   final Duration? pollInterval;
@@ -47,6 +58,9 @@ class _DriverScreenState extends State<DriverScreen> {
   Timer? _poll;
 
   TaxiApi get _api => widget.api;
+
+  /// Used when the device gives no location (testing on a PC or without GPS).
+  static const _testLocation = LatLng(33.5138, 36.2765);
 
   @override
   void initState() {
@@ -103,9 +117,18 @@ class _DriverScreenState extends State<DriverScreen> {
   Future<void> _goOnline() async {
     setState(() => _switching = true);
     try {
-      await widget.locationService.ensureAccess();
-      final p = await widget.locationService.current();
-      final at = LatLng(p.latitude, p.longitude);
+      LatLng at;
+      try {
+        await widget.locationService.ensureAccess();
+        final p = await widget.locationService.current();
+        at = LatLng(p.latitude, p.longitude);
+      } on LocationUnavailable {
+        // Testing without GPS: stand in central Damascus instead of blocking.
+        at = _testLocation;
+        if (mounted) {
+          _toast('ما قدرنا نعرف موقعك، استخدمنا موقع تجريبي بوسط دمشق.');
+        }
+      }
       final profile = await _api.setOnline(true, at: at);
       if (!mounted) return;
       setState(() {
@@ -116,8 +139,6 @@ class _DriverScreenState extends State<DriverScreen> {
       });
       _startTracking();
       await _tick();
-    } on LocationUnavailable catch (e) {
-      if (mounted) _toast('${e.message} لازم نعرف موقعك لنبعتلك طلبات.');
     } catch (e) {
       if (mounted) _toast(_message(e));
     } finally {
@@ -167,6 +188,26 @@ class _DriverScreenState extends State<DriverScreen> {
   }
 
   /// Refreshes the current ride, or the list of nearby requests.
+  Future<void> _openChat(Ride ride) async {
+    final rider = ride.rider;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RideChatScreen(
+          api: _api,
+          rideId: ride.id,
+          peerName: rider?.name ?? 'الراكب',
+          peerIsDriver: false,
+          peerPhone: rider?.phone,
+          pollInterval: widget.pollInterval == null
+              ? null
+              : const Duration(seconds: 3),
+        ),
+      ),
+    );
+    // Clears the unread badge right away instead of on the next tick.
+    if (mounted) await _tick();
+  }
+
   Future<void> _tick() async {
     try {
       // Keep the server's position fresh even when standing still.
@@ -240,19 +281,19 @@ class _DriverScreenState extends State<DriverScreen> {
     }
   }
 
-  void _navigate(LatLng to) {
-    final from = _fix;
-    final uri = from == null
-        ? Uri.https('www.openstreetmap.org', '/', {
-            'mlat': '${to.latitude}',
-            'mlon': '${to.longitude}',
-          })
-        : Uri.https('www.openstreetmap.org', '/directions', {
-            'engine': 'fossgis_osrm_car',
-            'route':
-                '${from.latitude},${from.longitude};${to.latitude},${to.longitude}',
-          });
-    launchUrl(uri, mode: LaunchMode.externalApplication);
+  void _navigate(LatLng to, bool toPickup) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DriverNavScreen(
+          routingService: widget.routingService ?? OsrmRoutingService(),
+          locationService: widget.locationService,
+          target: to,
+          toPickup: toPickup,
+          start: _fix,
+          showTiles: widget.showTiles,
+        ),
+      ),
+    );
   }
 
   // ---- UI -------------------------------------------------------------------
@@ -332,6 +373,7 @@ class _DriverScreenState extends State<DriverScreen> {
             busy: _busy,
             onAction: _advance,
             onNavigate: _navigate,
+            onChat: () => _openChat(current),
           )
         else if (!_online)
           const _Message(
@@ -426,12 +468,15 @@ class _CurrentRideCard extends StatelessWidget {
     required this.busy,
     required this.onAction,
     required this.onNavigate,
+    required this.onChat,
   });
+
+  final VoidCallback onChat;
 
   final Ride ride;
   final bool busy;
   final ValueChanged<DriverAction> onAction;
-  final ValueChanged<LatLng> onNavigate;
+  final void Function(LatLng to, bool toPickup) onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -479,11 +524,26 @@ class _CurrentRideCard extends StatelessWidget {
                   formatFare(ride.fare, ride.currency),
                   style: theme.textTheme.bodyMedium,
                 ),
-                trailing: IconButton.filledTonal(
-                  tooltip: 'اتصل بالراكب',
-                  icon: const Icon(Icons.call),
-                  onPressed: () =>
-                      launchUrl(Uri(scheme: 'tel', path: rider.phone)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'راسل الراكب',
+                      icon: Badge(
+                        isLabelVisible: ride.unreadMessages > 0,
+                        label: Text('${ride.unreadMessages}'),
+                        child: const Icon(Icons.chat_bubble_outline),
+                      ),
+                      onPressed: onChat,
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'اتصل بالراكب',
+                      icon: const Icon(Icons.call),
+                      onPressed: () =>
+                          launchUrl(Uri(scheme: 'tel', path: rider.phone)),
+                    ),
+                  ],
                 ),
               ),
             _Leg(icon: Icons.trip_origin, text: ride.pickup.label),
@@ -494,6 +554,7 @@ class _CurrentRideCard extends StatelessWidget {
               label: Text(toPickup ? 'الطريق للراكب' : 'الطريق للوجهة'),
               onPressed: () => onNavigate(
                 toPickup ? ride.pickup.location : ride.dropoff.location,
+                toPickup,
               ),
             ),
             const SizedBox(height: 8),

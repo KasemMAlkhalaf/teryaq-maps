@@ -29,6 +29,57 @@ class FakeTaxiApi implements TaxiApi {
   Ride? driverRide;
   bool? online;
 
+  /// The ride's chat, and what this side has sent through the UI.
+  final chat = <RideMessage>[];
+  final sent = <String>[];
+  int unread = 0;
+
+  /// The other side writes: shows up as an unread badge until opened.
+  void receive(String body) {
+    chat.add(
+      RideMessage(
+        id: chat.length + 1,
+        fromDriver: riderRide != null,
+        mine: false,
+        body: body,
+        sentAt: DateTime(2026, 12, 23, 10, 5),
+      ),
+    );
+    unread++;
+  }
+
+  bool get _chatOpen => (riderRide ?? driverRide)?.chatOpen ?? false;
+
+  @override
+  Future<ChatThread> messages(int rideId, {int? after}) async {
+    unread = 0;
+    return ChatThread(
+      messages: [
+        for (final m in chat)
+          if (after == null || m.id > after) m,
+      ],
+      open: _chatOpen,
+      quickReplies: const ['أنا بالطريق', 'وصلت', 'عم استناك'],
+    );
+  }
+
+  @override
+  Future<RideMessage> sendMessage(int rideId, String body) async {
+    if (!_chatOpen) {
+      throw const ApiException('المحادثة متاحة بس من وقت ما يقبل السائق.');
+    }
+    sent.add(body);
+    final m = RideMessage(
+      id: chat.length + 1,
+      fromDriver: driverRide != null,
+      mine: true,
+      body: body,
+      sentAt: DateTime(2026, 12, 23, 10, 6),
+    );
+    chat.add(m);
+    return m;
+  }
+
   static const _vehicle = Vehicle(
     make: 'كيا',
     model: 'ريو',
@@ -50,6 +101,7 @@ class FakeTaxiApi implements TaxiApi {
       driverEta: status == RideStatus.accepted
           ? const Duration(minutes: 4)
           : null,
+      unreadMessages: unread,
     );
   }
 
@@ -62,7 +114,11 @@ class FakeTaxiApi implements TaxiApi {
   );
 
   @override
-  Future<Ride> requestRide(RidePoint pickup, RidePoint dropoff, {String paymentMethod = 'cash'}) async {
+  Future<Ride> requestRide(
+    RidePoint pickup,
+    RidePoint dropoff, {
+    String paymentMethod = 'cash',
+  }) async {
     lastPaymentMethod = paymentMethod;
     if (riderRide?.status.isActive ?? false) {
       throw const ApiException('عندك طلب تكسي جاري.');
@@ -79,7 +135,10 @@ class FakeTaxiApi implements TaxiApi {
   }
 
   @override
-  Future<Ride?> currentRide() async => riderRide;
+  Future<Ride?> currentRide() async {
+    if (riderRide case final r?) setStatus(r.status);
+    return riderRide;
+  }
 
   @override
   Future<Ride> ride(int id) async => riderRide!;
@@ -140,7 +199,9 @@ class FakeTaxiApi implements TaxiApi {
   Future<List<Ride>> availableRides() async => nearby;
 
   @override
-  Future<Ride?> driverCurrentRide() async => driverRide;
+  Future<Ride?> driverCurrentRide() async => driverRide == null
+      ? null
+      : driverRide = _driverView(driverRide!, driverRide!.status);
 
   @override
   Future<Ride> acceptRide(int id) async {
@@ -163,7 +224,7 @@ class FakeTaxiApi implements TaxiApi {
         : driverRide;
   }
 
-  static Ride _driverView(Ride r, RideStatus status) => Ride(
+  Ride _driverView(Ride r, RideStatus status) => Ride(
     id: r.id,
     status: status,
     pickup: r.pickup,
@@ -172,6 +233,7 @@ class FakeTaxiApi implements TaxiApi {
     duration: r.duration,
     fare: r.fare,
     rider: const RiderInfo(name: 'سلمى', phone: '+963944555666'),
+    unreadMessages: unread,
   );
 }
 

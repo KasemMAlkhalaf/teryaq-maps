@@ -373,6 +373,7 @@ class Ride(Stamped):
             }
             if live and self.status == self.ACCEPTED:
                 data["driver_eta_s"] = city_eta(distance(driver.lat, driver.lng, self.pickup_lat, self.pickup_lng))
+            data["unread_messages"] = self.unread_for(RideMessage.RIDER)
         return data
 
     def driver_json(self, driver):
@@ -382,7 +383,17 @@ class Ride(Stamped):
             data["distance_to_pickup_m"] = int(php_round(distance(driver.lat, driver.lng, self.pickup_lat, self.pickup_lng)))
         if self.driver_id == driver.id:
             data["rider"] = {"name": self.rider.name, "phone": self.rider.phone}
+            data["unread_messages"] = self.unread_for(RideMessage.DRIVER)
         return data
+
+    @property
+    def chat_open(self):
+        """Rider and driver can write from the moment a driver accepts until the trip ends."""
+        return self.driver_id is not None and self.status in self.DRIVER_ACTIVE
+
+    def unread_for(self, reader):
+        """Messages the other side sent that [reader] hasn't opened yet."""
+        return RideMessage.objects.filter(ride_id=self.id, read_at__isnull=True).exclude(sender=reader).count()
 
     def _payment_json(self):
         method = self.payment_method or "cash"
@@ -408,6 +419,41 @@ class Ride(Stamped):
             "rating": self.rating,
             "cancelled_by": self.cancelled_by,
             "created_at": iso(self.created_at),
+        }
+
+
+class RideMessage(models.Model):
+    """In-app chat between a ride's rider and its driver (new in the Django version)."""
+    RIDER, DRIVER = "rider", "driver"
+    SENDER_LABELS = {RIDER: "الراكب", DRIVER: "السائق"}
+    QUICK_REPLIES = ["أنا بالطريق", "وصلت", "عم استناك", "دقيقتين وبكون عندك", "تمام، شكراً"]
+
+    id = models.BigAutoField(primary_key=True)
+    # The foreign key (ON DELETE CASCADE) is made in SQL by migration 0002: Django 5.2 can't
+    # declare a database-level cascade, and rides are deleted in SQL by the demo reset.
+    ride = models.ForeignKey(Ride, models.DO_NOTHING, db_constraint=False, related_name="messages", verbose_name="الرحلة")
+    sender = models.CharField("من", max_length=10, choices=list(SENDER_LABELS.items()))
+    body = models.CharField("الرسالة", max_length=500)
+    created_at = models.DateTimeField("أُرسلت")
+    read_at = models.DateTimeField("قُرئت", null=True, blank=True)
+
+    class Meta:
+        db_table = "ride_messages"
+        ordering = ["id"]
+        verbose_name = "رسالة"
+        verbose_name_plural = "المحادثة"
+
+    def __str__(self):
+        return self.body[:40]
+
+    def json(self, reader):
+        return {
+            "id": self.id,
+            "from": self.sender,
+            "mine": self.sender == reader,
+            "body": self.body,
+            "sent_at": iso(self.created_at),
+            "read": self.read_at is not None,
         }
 
 

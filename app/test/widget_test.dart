@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:teryaq_app/features/taxi/ui/chat_screen.dart';
 import 'package:teryaq_app/app.dart';
 import 'package:teryaq_app/features/auth/data/auth_api.dart';
 import 'package:teryaq_app/features/auth/data/auth_controller.dart';
@@ -328,7 +329,44 @@ void main() {
     expect(find.text('السائق بيوصل خلال 4 د'), findsOneWidget);
     expect(find.text('دمشق 123456'), findsOneWidget);
     expect(find.text('كيا ريو · أصفر'), findsOneWidget);
-    expect(find.text('اتصل بالسائق'), findsOneWidget);
+    expect(find.text('اتصل'), findsOneWidget);
+    // The road the car takes to the pickup is drawn, starting at the car.
+    final carRoute = find.byWidgetPredicate(
+      (w) =>
+          w is PolylineLayer &&
+          w.polylines.any(
+            (l) =>
+                l.color == Colors.amber.shade700 &&
+                l.points.first == const LatLng(33.515, 36.30),
+          ),
+    );
+    expect(carRoute, findsOneWidget);
+
+    // The driver writes: a badge on the chat button until the rider opens it.
+    taxi.receive('أنا بالطريق، سيارة صفرا');
+    await rides.refresh();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('راسل السائق'));
+    await tester.pumpAndSettle();
+    expect(find.text('أنا بالطريق، سيارة صفرا'), findsOneWidget);
+    expect(find.text('أبو سامر'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ActionChip, 'عم استناك'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'أنا عند الباب الأزرق');
+    await tester.tap(find.byTooltip('إرسال'));
+    await tester.pumpAndSettle();
+    expect(taxi.sent, ['عم استناك', 'أنا عند الباب الأزرق']);
+    expect(find.text('أنا عند الباب الأزرق'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(RideChatScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      findsNothing,
+    );
 
     taxi.setStatus(RideStatus.inProgress);
     await rides.refresh();

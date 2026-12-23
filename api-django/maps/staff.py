@@ -15,7 +15,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from .models import (Driver, Ride, Setting, TransitDeparture, TransitLine, TransitLineStop, TransitStop, TransitVehicle,
+from .models import (Driver, Ride, RideMessage, Setting, TransitDeparture, TransitLine, TransitLineStop, TransitStop, TransitVehicle,
                      User)
 from .shared import phone
 from .shared.clock import now
@@ -598,8 +598,19 @@ class ActiveFilter(admin.SimpleListFilter):
         return qs
 
 
+class RideMessagesInline(admin.TabularInline):
+    """The rider–driver chat, read-only: for complaints and safety checks."""
+    model = RideMessage
+    fields = ["sender", "body", "created_at", "read_at"]
+    readonly_fields = fields
+    extra = 0
+    max_num = 0
+    can_delete = False
+
+
 @register(Ride)
 class RideAdmin(ObjectButtons, admin.ModelAdmin):
+    inlines = [RideMessagesInline]
     buttons = ("cancel",)
     list_display = ["id", "rider_name", "driver_name", "route", "fare_label", "distance", "stars", "status_badge", "created"]
     list_filter = ["status", ActiveFilter]

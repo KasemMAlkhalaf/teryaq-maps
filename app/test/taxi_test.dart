@@ -8,6 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:flutter_map/flutter_map.dart';
+import 'package:teryaq_app/features/maps/data/routing_service.dart';
+import 'package:teryaq_app/features/maps/models/route.dart';
+import 'package:teryaq_app/features/taxi/ui/chat_screen.dart';
+import 'package:teryaq_app/features/taxi/ui/driver_nav_screen.dart';
 import 'package:teryaq_app/core/api_client.dart';
 import 'package:teryaq_app/features/maps/data/location_service.dart';
 import 'package:teryaq_app/features/taxi/data/taxi_api.dart';
@@ -135,16 +140,41 @@ void main() {
   });
 
   group('DriverScreen', () {
-    Widget screen(FakeTaxiApi api) => MaterialApp(
+    final routing = _FakeRouting();
+    Widget screen(FakeTaxiApi api, {LocationService? location}) => MaterialApp(
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: DriverScreen(
         api: api,
-        locationService: _FakeLocation(),
+        locationService: location ?? _FakeLocation(),
+        routingService: routing,
+        showTiles: false,
         pollInterval: null,
       ),
     );
+
+    DriverProfile approved() => const DriverProfile(
+      status: DriverStatus.approved,
+      vehicle: Vehicle(
+        make: 'كيا',
+        model: 'ريو',
+        color: 'أصفر',
+        plate: 'دمشق 123456',
+      ),
+    );
+
+    testWidgets('no GPS: goes online from a test spot in Damascus', (
+      tester,
+    ) async {
+      final api = FakeTaxiApi()..profile = approved();
+      await tester.pumpWidget(screen(api, location: _NoLocation()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(api.online, isTrue);
+      expect(find.textContaining('موقع تجريبي'), findsOneWidget);
+    });
 
     testWidgets('apply with a vehicle, then wait for approval', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
@@ -201,6 +231,27 @@ void main() {
       expect(find.text('روح لعند الراكب'), findsOneWidget);
       expect(find.text('سلمى'), findsOneWidget);
 
+      // Chat with the rider: quick reply, then the rider answers.
+      await tester.tap(find.byTooltip('راسل الراكب'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ما في رسائل لسا'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ActionChip, 'أنا بالطريق'));
+      await tester.pumpAndSettle();
+      expect(api.sent, ['أنا بالطريق']);
+      Navigator.of(tester.element(find.byType(RideChatScreen))).pop();
+      await tester.pumpAndSettle();
+
+      // Directions to the rider open inside the app, with the road drawn.
+      await tester.tap(find.text('الطريق للراكب'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DriverNavScreen), findsOneWidget);
+      expect(routing.lastFrom, const LatLng(33.515, 36.30));
+      expect(routing.lastTo, nearbyRequest().pickup.location);
+      expect(find.byType(PolylineLayer), findsOneWidget);
+      expect(find.textContaining(' · '), findsOneWidget);
+      Navigator.of(tester.element(find.byType(DriverNavScreen))).pop();
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('وصلت للراكب'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('بدء الرحلة'));
@@ -236,4 +287,27 @@ class _FakeLocation implements LocationService {
 
   @override
   Stream<Position> positions() => const Stream.empty();
+}
+
+class _NoLocation extends _FakeLocation {
+  @override
+  Future<void> ensureAccess() async =>
+      throw const LocationUnavailable('لم يتم السماح بالوصول إلى الموقع.');
+}
+
+class _FakeRouting implements RoutingService {
+  LatLng? lastFrom;
+  LatLng? lastTo;
+
+  @override
+  Future<RouteResult> route(LatLng from, LatLng to, TravelMode mode) async {
+    lastFrom = from;
+    lastTo = to;
+    return RouteResult(
+      mode: mode,
+      points: [from, to],
+      distanceMeters: 2400,
+      duration: const Duration(minutes: 8),
+    );
+  }
 }

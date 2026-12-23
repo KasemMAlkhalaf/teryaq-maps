@@ -20,6 +20,7 @@ urlpatterns = [
     r("taxi/rides/(?P<ride>[^/]+)", route(GET=taxi.show)),
     r("taxi/rides/(?P<ride>[^/]+)/cancel", route(POST=taxi.cancel)),
     r("taxi/rides/(?P<ride>[^/]+)/rate", route(POST=taxi.rate)),
+    r("taxi/rides/(?P<ride>[^/]+)/messages", route(GET=taxi.messages_list, POST=taxi.messages_send)),
 
     r("driver", route(GET=taxi.driver_show, POST=taxi.driver_register)),
     r("driver/availability", route(POST=taxi.availability)),

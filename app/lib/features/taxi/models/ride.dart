@@ -197,6 +197,7 @@ class Ride {
     this.rider,
     this.distanceToPickupMeters,
     this.payment = const RidePayment(),
+    this.unreadMessages = 0,
   });
 
   factory Ride.fromJson(Map<String, dynamic> json) {
@@ -227,8 +228,18 @@ class Ride {
       distanceToPickupMeters: (json['distance_to_pickup_m'] as num?)
           ?.toDouble(),
       payment: RidePayment.fromJson(json['payment'] as Map<String, dynamic>?),
+      unreadMessages: json['unread_messages'] as int? ?? 0,
     );
   }
+
+  /// Chat messages from the other side not opened yet (the badge).
+  final int unreadMessages;
+
+  /// Rider and driver can chat from the moment a driver accepts until the end.
+  bool get chatOpen =>
+      status == RideStatus.accepted ||
+      status == RideStatus.arrived ||
+      status == RideStatus.inProgress;
 
   final RidePayment payment;
 
@@ -252,6 +263,61 @@ class Ride {
   /// Seen by the driver once they accept.
   final RiderInfo? rider;
   final double? distanceToPickupMeters;
+}
+
+/// One message in a ride's chat between the rider and the driver.
+class RideMessage {
+  const RideMessage({
+    required this.id,
+    required this.fromDriver,
+    required this.mine,
+    required this.body,
+    required this.sentAt,
+    this.read = false,
+  });
+
+  factory RideMessage.fromJson(Map<String, dynamic> json) => RideMessage(
+    id: json['id'] as int,
+    fromDriver: json['from'] == 'driver',
+    mine: json['mine'] as bool,
+    body: json['body'] as String,
+    sentAt: DateTime.parse(json['sent_at'] as String),
+    read: json['read'] as bool? ?? false,
+  );
+
+  final int id;
+  final bool fromDriver;
+  final bool mine;
+  final String body;
+  final DateTime sentAt;
+
+  /// The other side opened it (shown as a tick on my own messages).
+  final bool read;
+}
+
+/// What the chat screen loads: messages, whether writing is still allowed,
+/// and the quick replies offered by the server.
+class ChatThread {
+  const ChatThread({
+    required this.messages,
+    required this.open,
+    this.quickReplies = const [],
+  });
+
+  factory ChatThread.fromJson(Map<String, dynamic> json) => ChatThread(
+    messages: [
+      for (final m in json['messages'] as List)
+        RideMessage.fromJson(m as Map<String, dynamic>),
+    ],
+    open: json['open'] as bool,
+    quickReplies: [
+      for (final q in json['quick_replies'] as List? ?? const []) q as String,
+    ],
+  );
+
+  final List<RideMessage> messages;
+  final bool open;
+  final List<String> quickReplies;
 }
 
 enum DriverStatus { pending, approved, suspended }

@@ -6,6 +6,7 @@ import '../../../core/format.dart';
 import '../../maps/ui/widgets/star_rating.dart';
 import '../data/ride_controller.dart';
 import '../models/ride.dart';
+import 'chat_screen.dart';
 
 /// Bottom panel for the rider's taxi: searching, driver on the way, trip,
 /// and the rating at the end.
@@ -40,6 +41,25 @@ class _RidePanelState extends State<RidePanel> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _openChat(Ride ride, DriverInfo driver) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RideChatScreen(
+          api: widget.rides.api,
+          rideId: ride.id,
+          peerName: driver.name,
+          peerIsDriver: true,
+          peerPhone: driver.phone,
+          pollInterval: widget.rides.pollInterval == null
+              ? null
+              : const Duration(seconds: 3),
+        ),
+      ),
+    );
+    // Clears the unread badge right away instead of on the next poll.
+    await widget.rides.refresh();
   }
 
   Future<void> _confirmCancel() async {
@@ -206,15 +226,30 @@ class _RidePanelState extends State<RidePanel> {
         const SizedBox(height: 12),
         Row(
           children: [
-            if (driver != null)
+            if (driver != null) ...[
               Expanded(
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.call),
-                  label: const Text('اتصل بالسائق'),
+                  label: const Text('اتصل'),
                   onPressed: () =>
                       launchUrl(Uri(scheme: 'tel', path: driver.phone)),
                 ),
               ),
+              if (ride.chatOpen) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    icon: Badge(
+                      isLabelVisible: ride.unreadMessages > 0,
+                      label: Text('${ride.unreadMessages}'),
+                      child: const Icon(Icons.chat_bubble_outline),
+                    ),
+                    label: const Text('راسل السائق'),
+                    onPressed: () => _openChat(ride, driver),
+                  ),
+                ),
+              ],
+            ],
             if (ride.status != RideStatus.inProgress) ...[
               const SizedBox(width: 8),
               TextButton(

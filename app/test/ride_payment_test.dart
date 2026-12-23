@@ -14,7 +14,14 @@ Map<String, dynamic> _ride(Map<String, dynamic>? payment) => {
 
 void main() {
   test('a wallet ride waiting for payment carries the Teryaq Bank link', () {
-    final ride = Ride.fromJson(_ride({'method': 'teryaq_pay', 'status': 'pending', 'label': 'بانتظار الدفع من ترياق بنك', 'link': 'teryaqpay://pay/pi_1'}));
+    final ride = Ride.fromJson(
+      _ride({
+        'method': 'teryaq_pay',
+        'status': 'pending',
+        'label': 'بانتظار الدفع من ترياق بنك',
+        'link': 'teryaqpay://pay/pi_1',
+      }),
+    );
     expect(ride.payment.byWallet, isTrue);
     expect(ride.payment.link, 'teryaqpay://pay/pi_1');
   });
@@ -26,8 +33,17 @@ void main() {
   });
 
   test('the quote offers wallet payment only when the server says so', () {
-    final q = TripQuote.fromJson({'distance_m': 3000, 'duration_s': 600, 'fare': 140, 'payment_methods': ['cash', 'teryaq_pay']});
+    final q = TripQuote.fromJson({
+      'distance_m': 3000,
+      'duration_s': 600,
+      'fare': 140,
+      'payment_methods': ['cash', 'teryaq_pay'],
+    });
     expect(q.paymentMethods, contains('teryaq_pay'));
-    expect(TripQuote.fromJson({'distance_m': 1, 'duration_s': 1, 'fare': 1}).paymentMethods, ['cash']);
+    expect(
+      TripQuote.fromJson({'distance_m': 1, 'duration_s': 1, 'fare': 1})
+          .paymentMethods,
+      ['cash'],
+    );
   });
 }
